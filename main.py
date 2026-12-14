@@ -23,10 +23,16 @@ ENTRY = (
 )
 
 
-def main() -> None:
-    # Fail loudly instead of writing an entry the gate would reject.
+def validate_entry() -> None:
+    """Fail loudly instead of writing an entry the gate would reject."""
     assert 1 <= len(ENTRY) <= 780, "entry must be 1-780 characters"
     assert len(ENTRY.split()) < 120, "entry must be under 120 words"
+    # The gate reads one line; an embedded newline would split the entry.
+    assert "\n" not in ENTRY and "\r" not in ENTRY, "entry must be one line"
+
+
+def main() -> int:
+    validate_entry()
 
     output_dir = "/output"
     os.makedirs(output_dir, exist_ok=True)
@@ -50,7 +56,17 @@ def main() -> None:
         raise
     # Belt and braces: the final file must be world-readable.
     os.chmod(entry_path, 0o644)
+    # Verify what actually landed: read the file back and confirm it is
+    # exactly the validated entry, one line, world-readable. A silent
+    # short write or a wrong mode would otherwise pass unnoticed.
+    with open(entry_path, "r", encoding="utf-8", newline="") as f:
+        written = f.read()
+    assert written == ENTRY + "\n", "written entry does not match ENTRY"
+    assert oct(os.stat(entry_path).st_mode & 0o777) == "0o644", (
+        "entry.txt must be mode 0644"
+    )
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
